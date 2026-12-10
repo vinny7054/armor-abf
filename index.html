@@ -83,6 +83,8 @@ nav button.on{color:var(--acc)}
 .log{padding:10px 0;border-top:1px solid var(--line)}
 textarea{width:100%;font:16px Barlow,sans-serif;min-height:90px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
 .gd h3{font-size:24px;margin-bottom:6px}.gd ul,.gd ol{padding-left:1.2em;margin:6px 0}.gd li{margin:4px 0}.gd .tb{width:100%;border-collapse:collapse;font-size:15px}.gd .tb td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.gd .tb td:first-child{white-space:nowrap;font-weight:600;padding-right:10px}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.nudge{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--chip);border-radius:12px;padding:10px 14px;margin-top:14px}
 .ov{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:end;justify-content:center;z-index:9}
 .ov .card{width:min(640px,100%);margin:0;border-radius:16px 16px 0 0;max-height:90vh;overflow:auto}
 </style>
@@ -165,6 +167,7 @@ function viewToday(){
   }
   const s=cur(),r=getRun(),nx=S[ks[st.idx+1]];
   return `<section class="sess" style="margin-top:14px"><p class="mute" style="margin:0">Session ${st.idx+1} of ${ks.length}</p><h2>${wkName(s.wk)} · ${s.day}</h2>${st.log.length?'':'<p style="margin:6px 0 0"><a href="#guide" style="color:var(--acc);font-weight:600">New here? Read the Guide first</a></p>'}<p class="mute" style="margin:6px 0 0">Warm up first: breathing, 30 s hang, 30 s goblet hold, one easy set of push, pull, hinge, squat, carry.</p></section>
+  ${needBackup()?`<div class="nudge"><span>${st.lastBackup?'Last backup '+esc(st.lastBackup)+'.':'No backup yet.'} Save one now?</span><button class="go" data-act="bk-file">Save backup</button></div>`:''}
   ${s.items.map((x,i)=>itemHTML(x,r.it[i],i)).join('')}
   <button class="go" style="width:100%;min-height:52px" data-act="finish">Finish and log session</button>
   ${nx?`<p class="mute">Up next: ${wkName(nx.wk)} · ${nx.day}: ${esc(nx.items.map(desc).join(' + '))}</p>`:''}`;
@@ -180,8 +183,10 @@ function viewPlan(){
 function viewLog(){
   const L=st.log.slice().reverse();
   return `<div class="card"><h3 style="font-size:26px">Training log</h3>${L.length?L.map(e=>`<div class="log"><b>${esc(e.date)}</b> · ${esc(e.label)} · ${esc(e.kg)} kg<div>${esc(e.sum)}</div>${e.notes?`<div class="mute">${esc(e.notes)}</div>`:''}</div>`).join(''):'<p class="mute">No sessions yet. Finish your first workout and it shows up here.</p>'}</div>
-  <div class="card"><h3 style="font-size:22px">Backup</h3><p class="mute">Your data lives in this phone's browser only. Copy a backup now and then and keep it in a note.</p><div class="row"><button data-act="copy">Copy backup</button><span class="mute" id="cpm"></span></div>
-  <p class="mute" style="margin-top:14px">Restore: paste a backup here.</p><textarea id="imp" aria-label="Backup text"></textarea><div class="row" style="margin-top:8px"><button data-act="import">Restore backup</button><span class="mute" id="imm"></span></div></div>
+  <div class="card"><h3 style="font-size:22px">Backup</h3><p class="mute">Your log lives on this phone only. Save a backup file every week or two, or share it to Google Drive or email so it's safe off the phone.${st.lastBackup?' Last backup: '+esc(st.lastBackup)+'.':' No backup yet.'}</p>
+  <div class="row"><button class="go" data-act="bk-file">Save backup file</button><button data-act="bk-share">Share backup</button><button data-act="copy">Copy as text</button></div><p class="mute" id="cpm" style="margin:6px 0 0"></p>
+  <p style="margin:16px 0 6px;font-weight:600">Restore</p><div class="row"><label class="filebtn"><input type="file" id="bkf" accept=".json,application/json,text/plain">Restore from file</label></div>
+  <p class="mute" style="margin-top:10px">Or paste backup text:</p><textarea id="imp" aria-label="Backup text"></textarea><div class="row" style="margin-top:8px"><button data-act="import">Restore from text</button></div><p class="mute" id="imm" style="margin:6px 0 0"></p></div>
   <div class="card"><h3 style="font-size:22px">Settings</h3><div class="row"><span>Bell weight</span><button data-act="kg" data-d="-1" aria-label="Decrease">−1 kg</button><b class="num" style="font-size:26px">${st.kg} kg</b><button data-act="kg" data-d="1" aria-label="Increase">+1 kg</button></div>
   <div class="row" style="margin-top:14px"><span>Text size</span><button data-act="zoom" data-d="-1" aria-label="Smaller text">A−</button><b class="num" style="font-size:22px">${Math.round((st.zoom||1)*100)}%</b><button data-act="zoom" data-d="1" aria-label="Larger text">A+</button></div>
   <div class="row" style="margin-top:14px"><button data-act="reset" id="rst">Reset everything</button></div></div>`;
@@ -221,9 +226,15 @@ function viewGuide(){
   <li>If the 10s on press day break down, stop that ladder at 5.</li>
   <li>Get a check-up before starting, and ideally one session with a kettlebell coach to check your form.</li></ul></div>
 
-  <div class="card"><h3>Your data</h3><p>Everything is saved on this phone only. Use <b>Log → Copy backup</b> now and then and keep it in a note. Uninstalling the app or clearing Chrome's data erases it.</p></div>
+  <div class="card"><h3>Your data</h3><p>Everything is saved on this phone only. Use <b>Log → Save backup file</b> or <b>Share backup</b> (to Google Drive or email) every week or two. The Today screen reminds you when it's been a while. To bring data back, use <b>Restore from file</b>. Uninstalling the app or clearing Chrome's data erases it.</p></div>
   </div>`;
 }
+
+const bkName=()=>'armor-abf-backup-'+today()+'.json';
+const markBackup=()=>{st.lastBackup=today();st.lastBackupN=st.log.length;save()};
+const needBackup=()=>{if(!st.log.length)return false;if(!st.lastBackup)return st.log.length>=3;const days=(new Date(today())-new Date(st.lastBackup))/864e5;return days>=7&&st.log.length>(st.lastBackupN||0)};
+const saveFile=()=>{const blob=new Blob([JSON.stringify(st,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=bkName();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);markBackup()};
+const restoreFrom=(txt,msg)=>{try{const d=JSON.parse(txt);if(typeof d.kg!=='number'||!Array.isArray(d.log))throw 0;st=Object.assign(fresh(),d);save();render();const m=document.getElementById('imm');if(m)m.textContent=msg||'Restored.'}catch(err){const m=document.getElementById('imm');if(m)m.textContent='That backup could not be read.'}};
 const applyZoom=()=>{const sw=screen.width||innerWidth,auto=innerWidth>sw*1.3?innerWidth/sw:1,z=auto*(st.zoom||1);document.documentElement.style.zoom=Math.abs(z-1)<.01?'':z.toFixed(3)};
 applyZoom();window.addEventListener('resize',applyZoom);
 let view='today';
@@ -298,14 +309,17 @@ document.addEventListener('click',e=>{
   else if(a==='repeat'){st.cycle++;st.mode='repeat';st.idx=0;st.bench={abc:false,press:false};st.run=null}
   else if(a==='zoom'){st.zoom=Math.min(1.8,Math.max(.7,Math.round(((st.zoom||1)+(+b.dataset.d)*.1)*10)/10));applyZoom()}
   else if(a==='kg'){st.kg=Math.max(1,st.kg+(+b.dataset.d))}
+  else if(a==='bk-file'){saveFile();const m=document.getElementById('cpm');render();const m2=document.getElementById('cpm');if(m2)m2.textContent='Saved '+bkName()+' to your Downloads folder.';return}
+  else if(a==='bk-share'){const m=document.getElementById('cpm');try{const f=new File([JSON.stringify(st,null,1)],bkName(),{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Armor ABF backup'}).then(()=>{markBackup();render();const m2=document.getElementById('cpm');if(m2)m2.textContent='Shared.'}).catch(()=>{})}else{m.textContent='Sharing files isn\'t supported here. Use Save backup file instead.'}}catch(err){m.textContent='Sharing failed. Use Save backup file instead.'}return}
   else if(a==='copy'){const t=JSON.stringify(st),m=document.getElementById('cpm');
     const fb=()=>{const ta=document.getElementById('imp');ta.value=t;ta.select();m.textContent='Selected below: copy it from there.'};
-    try{navigator.clipboard.writeText(t).then(()=>m.textContent='Copied.',fb)}catch(err){fb()}return}
-  else if(a==='import'){const m=document.getElementById('imm');try{const d=JSON.parse(document.getElementById('imp').value);if(typeof d.kg!=='number'||!Array.isArray(d.log))throw 0;st=Object.assign(fresh(),d);save();render();document.getElementById('imm').textContent='Restored.'}catch(err){m.textContent='That backup could not be read.'}return}
+    try{navigator.clipboard.writeText(t).then(()=>{markBackup();m.textContent='Copied.'},fb)}catch(err){fb()}return}
+  else if(a==='import'){restoreFrom(document.getElementById('imp').value);return}
   else if(a==='reset'){if(b.dataset.sure){st=fresh();save();location.hash='today';render();return}b.dataset.sure=1;b.textContent='Tap again to erase all data';return}
   save();render();
 });
 window.addEventListener('hashchange',render);
+document.addEventListener('change',e=>{if(e.target.id!=='bkf'||!e.target.files[0])return;const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result,'Restored from '+e.target.files[0].name+'.');fr.readAsText(e.target.files[0])});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.run&&st.run.it.some(q=>q.start&&!q.fin))wake()});
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
