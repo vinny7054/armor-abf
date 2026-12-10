@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Armor Building Formula tracker</title>
+<meta name="claude:search" content="A phone-friendly workout app for a one-kettlebell version of the Armor Building Formula. It shows today's session, runs an on-the-minute interval timer with beeps for the clean, press and squat complex, counts press ladders, and keeps a training log with weight progression in 1 kg steps. Looks like a gym interval clock on a graphite or chalk background with a brick-red accent.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c2361d">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a terse coach at your elbow; few words, big numbers
+   IDEA: the gym's interval clock and a chalked plan on the wall
+   PICTURE: the on-the-minute ring and the tappable press-ladder chips
+   COLOUR+TYPE: graphite or chalk ground, brick-red accent; Barlow Condensed for numbers, Barlow for text
+   LAYOUT: one column, today's session first, tab bar fixed at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#f2efe9,#16181a);--card:light-dark(#fffdf9,#202326);--ink:light-dark(#1b1c1d,#eceae5);--mute:light-dark(#6a6862,#9c9a94);--line:light-dark(#dcd6cb,#34383c);--acc:light-dark(#c2361d,#ec5a3f);--ok:light-dark(#2f6b4f,#6fbf95);--chip:light-dark(#ebe6dc,#2a2e32)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button{font:600 16px Barlow,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.mute{color:var(--mute);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px 0 4px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+.top h1{font-size:34px;font-weight:700}
+.top .kg{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--acc);white-space:nowrap}
+.bench{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--chip);color:var(--mute)}
+.pill.on{background:var(--ok);color:#fff}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div><p class="mute" style="margin:0">One-kettlebell Armor Building Formula</p><h1 id="cyc">Cycle 1</h1></div>
+    <div class="kg" id="kg">9 kg</div>
+  </header>
+  <div class="bench" id="bench"></div>
+</div>
+
+<style>
+main{padding-bottom:150px}
+.sess h2{font-size:44px;font-weight:700}
+.clock{position:relative;width:min(260px,70vw);aspect-ratio:1;margin:8px auto}
+.clock svg{width:100%;height:100%;transform:rotate(-90deg)}
+.clock circle{fill:none;stroke-width:12}
+.trk{stroke:var(--chip)}.arc{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.face{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.face b{font:700 clamp(64px,22vw,96px)/1 "Barlow Condensed",sans-serif}
+.face span{font-weight:600;color:var(--acc);font-size:18px}
+.setl{text-align:center;font:600 22px "Barlow Condensed",sans-serif;margin:4px 0 12px}
+.big{font:700 64px/1 "Barlow Condensed",sans-serif}
+.lad{margin:12px 0}
+.lad p{margin:0 0 6px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{background:var(--chip);border:0;font-family:"Barlow Condensed",sans-serif;font-size:20px}
+.chips button.on{background:var(--acc);color:#fff}
+.ex{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pips{display:flex;gap:6px;flex-wrap:wrap}
+.pips button{width:44px;padding:0;background:var(--chip);border:0}
+.pips button.on{background:var(--ok);color:#fff}
+.restbar{position:fixed;left:0;right:0;bottom:64px;text-align:center;font:600 18px "Barlow Condensed",sans-serif;padding:8px;background:var(--ink);color:var(--bg);display:none}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:8px max(8px,env(safe-area-inset-left)) 8px}
+nav button{border:0;background:none;color:var(--mute)}
+nav button.on{color:var(--acc)}
+.wk{margin-top:18px;font:700 22px "Barlow Condensed",sans-serif}
+.pl{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pl .d{width:3em;font-weight:600}.pl .t{flex:1}
+.pl.done .t{color:var(--mute);text-decoration:line-through}
+.pl.cur{color:var(--acc)}
+.pl button{min-height:36px;padding:0 12px;font-size:14px}
+.log{padding:10px 0;border-top:1px solid var(--line)}
+textarea{width:100%;font:16px Barlow,sans-serif;min-height:90px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:end;justify-content:center;z-index:9}
+.ov .card{width:min(640px,100%);margin:0;border-radius:16px 16px 0 0;max-height:90vh;overflow:auto}
+</style>
+<main class="wrap" id="app"></main>
+<div class="restbar" id="rs"></div>
+<nav><button data-act="tab" data-v="today">Today</button><button data-act="tab" data-v="plan">Plan</button><button data-act="tab" data-v="log">Log</button></nav>
+<div class="ov" id="ov"><div class="card" id="ovc"></div></div>
+
+<script>
+{
+const KEY='abf-one-bell-v1',D=['Mon','Wed','Fri'],S={},order=[];
+const add=(wk,day,items)=>{const k=wk+'-'+day;S[k]={k,wk,day,items};order.push(k)};
+const A=(sets,otm)=>({t:'abc',sets,otm}),P=(n,l)=>({t:'press',n,l}),L1=[2,3,5],L2=[2,3,5,10];
+const PREP=[['Kettlebell deadlift',3,'8 reps'],['Goblet squat',3,'5 reps'],['Clean',5,'3 each side'],['Half-kneeling press',3,'5 each side'],['Suitcase carry',3,'30 s each side']];
+['P1','P2'].forEach(w=>D.forEach(d=>add(w,d,[{t:'prep'}])));
+D.forEach(d=>add('1',d,[A(10,false),P(2,L1)]));
+D.forEach(d=>add('2',d,[A(12,false),P(3,L1)]));
+const W={3:[[A(16,true)],[P(3,L1)],[A(16,true)]],4:[[P(4,L1)],[A(20,true)],[P(2,L2)]],5:[[A(20,true)],[P(3,L2)],[A(24,true)]],6:[[P(3,L2)],[A(24,true)],[P(4,L2)]],7:[[A(30,true)],[P(4,L2)],[A(30,true)]],8:[[P(5,L2)],[A(30,true)],[A(10,false),P(1,L1)]]};
+for(let w=3;w<=8;w++)D.forEach((d,i)=>add(String(w),d,W[w][i]));
+const EZ=[A(10,false),P(1,L1)];
+add('E','Mon',EZ);add('E','Wed',[{t:'walk'}]);add('E','Fri',EZ);
+
+let st=null;try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const fresh=()=>({kg:9,cycle:1,mode:'full',idx:0,log:[],bench:{abc:false,press:false},run:null});
+if(!st||typeof st.kg!=='number')st=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const wkName=w=>w[0]==='P'?'Prep week '+w[1]:w==='E'?'Easy week':'Week '+w;
+const seqKeys=()=>{const ks=order.filter(k=>k[0]!=='E');if(st.mode==='up')return['E-Mon','E-Wed','E-Fri',...ks.filter(k=>+k.split('-')[0]>=3)];if(st.mode==='repeat')return ks.filter(k=>+k.split('-')[0]>=5);return ks};
+const cur=()=>S[seqKeys()[st.idx]];
+const desc=x=>x.t==='abc'?`ABC ${x.sets} sets${x.otm?' on the minute':', rest as needed'}`:x.t==='press'?`Press ${x.n} × (${x.l.join('-')}) each arm`:x.t==='prep'?'Prep circuit':'Easy walk, 20–30 min';
+const newRun=s=>s.items.map(x=>x.t==='abc'?{done:0,start:0,pt:0,pa:0,paused:false,rest:[],fin:false,lm:-1,ls:0}:x.t==='press'?{c:Array(x.n*x.l.length*2).fill(0)}:x.t==='prep'?{c:PREP.map(p=>Array(p[1]).fill(0))}:{c:[0]});
+const getRun=()=>{const s=cur();if(!st.run||st.run.k!==s.k)st.run={k:s.k,it:newRun(s),rs:0};return st.run};
+const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+
+let ac=null,lock=null;
+const beep=(f,d)=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(d>.3?300:40)}catch(e){}};
+const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
+
+const otm=r=>{if(!r.start)return{m:0,s:60,done:0,rest:false};const now=r.paused?r.pa:Date.now(),el=Math.max(0,now-r.start-r.pt),m=Math.floor(el/60000);let done=0;for(let j=0;j<m;j++)if(!r.rest.includes(j))done++;return{m,s:60-(el%60000)/1000,done,rest:r.rest.includes(m)}};
+
+function header(){
+  document.getElementById('kg').textContent=st.kg+' kg';
+  document.getElementById('cyc').textContent='Cycle '+st.cycle;
+  document.getElementById('bench').innerHTML=`<span class="pill ${st.bench.abc?'on':''}">30 ABC sets in 30 min${st.bench.abc?' ✓':''}</span><span class="pill ${st.bench.press?'on':''}">100 presses per arm${st.bench.press?' ✓':''}</span>`;
+}
+
+function itemHTML(x,r,i){
+  if(x.t==='abc'&&x.otm){
+    const o=otm(r);let ctl;
+    if(r.fin)ctl=`<p class="setl" style="color:var(--ok)">Done: ${r.done} of ${x.sets} sets</p>`;
+    else if(!r.start)ctl=`<button class="go" style="width:100%" data-act="otm-start" data-i="${i}">Start ${x.sets}-minute clock</button>`;
+    else ctl=`<div class="row" style="justify-content:center"><button data-act="otm-pause" data-i="${i}">${r.paused?'Resume':'Pause'}</button><button data-act="otm-rest" data-i="${i}" id="rb-${i}">${o.rest?'Undo rest':'Rest this minute'}</button><button data-act="otm-end" data-i="${i}">End</button></div>`;
+    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: 2 cleans, 1 press, 3 front squats. Odd minutes left arm, even minutes right. Can't start on time? Tap Rest this minute.</p>
+    <div class="clock"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90"/><circle id="ring-${i}" class="arc" cx="100" cy="100" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="face"><b id="sec-${i}">60</b><span id="side-${i}">Left arm</span></div></div>
+    <p class="setl" id="set-${i}">Set 1 of ${x.sets}</p>${ctl}</div>`;
+  }
+  if(x.t==='abc'){
+    const fin=r.done>=x.sets;
+    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: 2 cleans, 1 press, 3 front squats on one arm, then switch.</p>
+    <div class="row" style="justify-content:space-between"><div><span class="big">${r.done}</span><span class="mute"> / ${x.sets} sets</span></div><div class="mute">${fin?'Complete':'Next: '+(r.done%2?'right':'left')+' arm'}</div></div>
+    <div class="row" style="margin-top:12px"><button class="go" style="flex:1" data-act="set-done" data-i="${i}" ${fin?'disabled':''}>Set done</button><button data-act="set-undo" data-i="${i}">Undo</button></div></div>`;
+  }
+  if(x.t==='press'){
+    const per=x.l.reduce((a,b)=>a+b,0);let h='',k=0,arm=0;
+    for(let n=0;n<x.n;n++){let c='';x.l.forEach(rep=>['L','R'].forEach(sd=>{if(r.c[k]&&sd==='L')arm+=rep;c+=`<button class="${r.c[k]?'on':''}" data-act="press" data-i="${i}" data-j="${k}" aria-pressed="${!!r.c[k]}">${rep} ${sd}</button>`;k++}));h+=`<div class="lad"><p>Ladder ${n+1}</p><div class="chips">${c}</div></div>`}
+    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Tap each rung when done. Rest 30–60 s between rungs, 1–2 min between ladders. If the 10s break down, stop that ladder at 5.</p><p><b class="num" style="font-size:28px">${arm}</b> <span class="mute">of ${per*x.n} presses, left arm</span></p>${h}</div>`;
+  }
+  if(x.t==='prep')return `<div class="card"><h3 style="font-size:24px">Prep circuit</h3><p class="mute">9 kg bell for everything. Rest 60–90 s between sets. Tap a box per set.</p>${PREP.map((p,a)=>`<div class="ex"><div><b>${p[0]}</b><div class="mute">${p[1]} sets × ${p[2]}</div></div><div class="pips">${r.c[a].map((v,b)=>`<button class="${v?'on':''}" data-act="prep" data-i="${i}" data-a="${a}" data-b="${b}" aria-label="Set ${b+1}">${b+1}</button>`).join('')}</div></div>`).join('')}</div>`;
+  return `<div class="card"><h3 style="font-size:24px">Easy walk</h3><p class="mute">20–30 minutes, conversational pace.</p><button class="${r.c[0]?'go':''}" data-act="walk" data-i="${i}">${r.c[0]?'Walked ✓':'Mark as walked'}</button></div>`;
+}
+
+function viewToday(){
+  const ks=seqKeys();
+  if(st.idx>=ks.length){
+    const both=st.bench.abc&&st.bench.press;
+    return `<div class="card sess"><h2>Cycle ${st.cycle} complete</h2><p>${both?`You hit both benchmarks at ${st.kg} kg. Time to move up 1 kg. You'll start with an easy week, then pick up at Week 3.`:`You haven't hit both benchmarks at ${st.kg} kg yet. Repeat Weeks 5–8 at the same weight; that's still progress.`}</p>
+    ${both?`<button class="go" style="width:100%" data-act="up">Move up to ${st.kg+1} kg</button>`:`<button class="go" style="width:100%" data-act="repeat">Repeat Weeks 5–8 at ${st.kg} kg</button>`}</div>`;
+  }
+  const s=cur(),r=getRun(),nx=S[ks[st.idx+1]];
+  return `<section class="sess" style="margin-top:14px"><p class="mute" style="margin:0">Session ${st.idx+1} of ${ks.length}</p><h2>${wkName(s.wk)} · ${s.day}</h2><p class="mute" style="margin:6px 0 0">Warm up first: breathing, 30 s hang, 30 s goblet hold, one easy set of push, pull, hinge, squat, carry.</p></section>
+  ${s.items.map((x,i)=>itemHTML(x,r.it[i],i)).join('')}
+  <button class="go" style="width:100%;min-height:52px" data-act="finish">Finish and log session</button>
+  ${nx?`<p class="mute">Up next: ${wkName(nx.wk)} · ${nx.day}: ${esc(nx.items.map(desc).join(' + '))}</p>`:''}`;
+}
+
+function viewPlan(){
+  const ks=seqKeys();let h='',lw='';
+  ks.forEach((k,n)=>{const s=S[k];if(s.wk!==lw){h+=`<h3 class="wk">${wkName(s.wk)}</h3>`;lw=s.wk}
+    h+=`<div class="pl ${n<st.idx?'done':''} ${n===st.idx?'cur':''}"><span class="d">${s.day}</span><span class="t">${esc(s.items.map(desc).join(' + '))}</span>${n===st.idx?'<b>Today</b>':`<button data-act="jump" data-n="${n}">Go here</button>`}</div>`});
+  return `<div class="card"><p class="mute" style="margin:0">${st.mode==='up'?'Easy week, then Weeks 3–8':st.mode==='repeat'?'Repeating Weeks 5–8':'Prep, then Weeks 1–8'} at ${st.kg} kg. Train three non-consecutive days a week; walk on the others.</p>${h}</div>`;
+}
+
+function viewLog(){
+  const L=st.log.slice().reverse();
+  return `<div class="card"><h3 style="font-size:26px">Training log</h3>${L.length?L.map(e=>`<div class="log"><b>${esc(e.date)}</b> · ${esc(e.label)} · ${esc(e.kg)} kg<div>${esc(e.sum)}</div>${e.notes?`<div class="mute">${esc(e.notes)}</div>`:''}</div>`).join(''):'<p class="mute">No sessions yet. Finish your first workout and it shows up here.</p>'}</div>
+  <div class="card"><h3 style="font-size:22px">Backup</h3><p class="mute">Your data lives in this phone's browser only. Copy a backup now and then and keep it in a note.</p><div class="row"><button data-act="copy">Copy backup</button><span class="mute" id="cpm"></span></div>
+  <p class="mute" style="margin-top:14px">Restore: paste a backup here.</p><textarea id="imp" aria-label="Backup text"></textarea><div class="row" style="margin-top:8px"><button data-act="import">Restore backup</button><span class="mute" id="imm"></span></div></div>
+  <div class="card"><h3 style="font-size:22px">Settings</h3><div class="row"><span>Bell weight</span><button data-act="kg" data-d="-1" aria-label="Decrease">−1 kg</button><b class="num" style="font-size:26px">${st.kg} kg</b><button data-act="kg" data-d="1" aria-label="Increase">+1 kg</button></div>
+  <div class="row" style="margin-top:14px"><button data-act="reset" id="rst">Reset everything</button></div></div>`;
+}
+
+let view='today';
+function render(){
+  const h=location.hash.slice(1);view=['today','plan','log'].includes(h)?h:'today';
+  header();
+  document.getElementById('app').innerHTML=view==='plan'?viewPlan():view==='log'?viewLog():viewToday();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  tick(true);
+}
+
+function tick(quiet){
+  const rb=document.getElementById('rs');
+  if(view!=='today'||!st.run||st.idx>=seqKeys().length){rb.style.display='none';return}
+  const s=cur(),r=st.run;if(r.k!==s.k)return;
+  let running=false;
+  s.items.forEach((x,i)=>{if(x.t!=='abc'||!x.otm)return;const q=r.it[i];const o=otm(q);
+    if(q.start&&!q.fin&&!q.paused){running=true;
+      if(o.done>=x.sets){q.fin=true;q.done=x.sets;beep(660,.7);save();render();return}
+      q.done=o.done;
+      if(o.m!==q.lm&&!quiet){q.lm=o.m;beep(880,.5);save();const btn=document.getElementById('rb-'+i);if(btn)btn.textContent='Rest this minute'}
+      const cs=Math.ceil(o.s);if(cs<=3&&cs!==q.ls&&!quiet)beep(520,.08);q.ls=cs}
+    const sec=document.getElementById('sec-'+i);if(!sec)return;
+    sec.textContent=q.fin?'✓':Math.ceil(o.s);
+    document.getElementById('ring-'+i).setAttribute('stroke-dashoffset',(565.5*(1-o.s/60)).toFixed(1));
+    document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Right arm':'Left arm');
+    document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
+  if(r.rs&&!running){rb.style.display='block';rb.textContent='Rest '+fmt(Date.now()-r.rs)}else rb.style.display='none';
+}
+setInterval(()=>tick(false),250);
+
+function summary(s,r){
+  return s.items.map((x,i)=>{const q=r.it[i];
+    if(x.t==='abc')return `ABC ${q.done}/${x.sets} sets${x.otm?' OTM':''}`;
+    if(x.t==='press'){const per=x.l.length*2;let full=0,arm=0;for(let n=0;n<x.n;n++){const sl=q.c.slice(n*per,n*per+per);if(sl.every(Boolean))full++;x.l.forEach((rep,j)=>{if(sl[j*2])arm+=rep})}return `Press ${full}/${x.n} ladders (${x.l.join('-')}), ${arm} per arm`}
+    if(x.t==='prep')return `Prep ${q.c.flat().filter(Boolean).length}/${q.c.flat().length} sets`;
+    return q.c[0]?'Walked':'Walk skipped'}).join(' · ');
+}
+function finishDialog(){
+  const s=cur(),r=getRun(),ov=document.getElementById('ov');
+  document.getElementById('ovc').innerHTML=`<h3 style="font-size:26px">Log ${wkName(s.wk)} · ${s.day}</h3><p>${esc(summary(s,r))}</p><label class="mute" for="nt">Notes: form, sleep, aches</label><textarea id="nt"></textarea><div class="row" style="margin-top:12px"><button class="go" style="flex:1" data-act="save">Save and move on</button><button data-act="close">Cancel</button></div>`;
+  ov.style.display='flex';
+}
+function saveSession(){
+  const s=cur(),r=getRun();
+  s.items.forEach((x,i)=>{const q=r.it[i];
+    if(x.t==='abc'&&x.otm&&x.sets===30&&q.done>=30)st.bench.abc=true;
+    if(x.t==='press'&&x.n===5&&x.l.length===4&&q.c.every(Boolean))st.bench.press=true});
+  st.log.push({date:today(),label:wkName(s.wk)+' · '+s.day,kg:st.kg,sum:summary(s,r),notes:(document.getElementById('nt').value||'').trim()});
+  st.idx++;st.run=null;save();document.getElementById('ov').style.display='none';
+  try{lock&&lock.release()}catch(e){}window.scrollTo(0,0);render();
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,i=+b.dataset.i;let r=st.run;
+  if(a==='tab'){location.hash=b.dataset.v;return}
+  if(a==='otm-start'){const q=r.it[i];q.start=Date.now();q.lm=0;beep(880,.5);wake()}
+  else if(a==='otm-pause'){const q=r.it[i];if(q.paused){q.pt+=Date.now()-q.pa;q.paused=false}else{q.pa=Date.now();q.paused=true}}
+  else if(a==='otm-rest'){const q=r.it[i],o=otm(q);q.rest=q.rest.includes(o.m)?q.rest.filter(m=>m!==o.m):[...q.rest,o.m]}
+  else if(a==='otm-end'){const q=r.it[i],o=otm(q);q.done=o.done;q.fin=true}
+  else if(a==='set-done'){r.it[i].done++;r.rs=Date.now();beep(700,.08)}
+  else if(a==='set-undo'){r.it[i].done=Math.max(0,r.it[i].done-1)}
+  else if(a==='press'){const j=+b.dataset.j;r.it[i].c[j]=r.it[i].c[j]?0:1;if(r.it[i].c[j])r.rs=Date.now()}
+  else if(a==='prep'){const q=r.it[i].c[+b.dataset.a],k=+b.dataset.b;q[k]=q[k]?0:1;if(q[k])r.rs=Date.now()}
+  else if(a==='walk'){r.it[i].c[0]=r.it[i].c[0]?0:1}
+  else if(a==='finish'){finishDialog();return}
+  else if(a==='save'){saveSession();return}
+  else if(a==='close'){document.getElementById('ov').style.display='none';return}
+  else if(a==='jump'){st.idx=+b.dataset.n;st.run=null;save();location.hash='today';render();return}
+  else if(a==='up'){st.kg++;st.cycle++;st.mode='up';st.idx=0;st.bench={abc:false,press:false};st.run=null}
+  else if(a==='repeat'){st.cycle++;st.mode='repeat';st.idx=0;st.bench={abc:false,press:false};st.run=null}
+  else if(a==='kg'){st.kg=Math.max(1,st.kg+(+b.dataset.d))}
+  else if(a==='copy'){const t=JSON.stringify(st),m=document.getElementById('cpm');
+    const fb=()=>{const ta=document.getElementById('imp');ta.value=t;ta.select();m.textContent='Selected below: copy it from there.'};
+    try{navigator.clipboard.writeText(t).then(()=>m.textContent='Copied.',fb)}catch(err){fb()}return}
+  else if(a==='import'){const m=document.getElementById('imm');try{const d=JSON.parse(document.getElementById('imp').value);if(typeof d.kg!=='number'||!Array.isArray(d.log))throw 0;st=Object.assign(fresh(),d);save();render();document.getElementById('imm').textContent='Restored.'}catch(err){m.textContent='That backup could not be read.'}return}
+  else if(a==='reset'){if(b.dataset.sure){st=fresh();save();location.hash='today';render();return}b.dataset.sure=1;b.textContent='Tap again to erase all data';return}
+  save();render();
+});
+window.addEventListener('hashchange',render);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.run&&st.run.it.some(q=>q.start&&!q.fin))wake()});
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+}
+</script>
+</body>
+</html>
