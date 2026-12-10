@@ -139,14 +139,14 @@ function itemHTML(x,r,i){
     if(r.fin)ctl=`<p class="setl" style="color:var(--ok)">Done: ${r.done} of ${x.sets} sets</p>`;
     else if(!r.start)ctl=`<button class="go" style="width:100%" data-act="otm-start" data-i="${i}">Start ${x.sets}-minute clock</button>`;
     else ctl=`<div class="row" style="justify-content:center"><button data-act="otm-pause" data-i="${i}">${r.paused?'Resume':'Pause'}</button><button data-act="otm-rest" data-i="${i}" id="rb-${i}">${o.rest?'Undo rest':'Rest this minute'}</button><button data-act="otm-end" data-i="${i}">End</button></div>`;
-    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: 2 cleans, 1 press, 3 front squats. Odd minutes left arm, even minutes right. Can't start on time? Tap Rest this minute.</p>
-    <div class="clock"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90"/><circle id="ring-${i}" class="arc" cx="100" cy="100" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="face"><b id="sec-${i}">60</b><span id="side-${i}">Left arm</span></div></div>
+    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: clean and press on one side, swing to switch hands, clean and press on the other side, then 2 squats with the bell in the rack and set it down. One set per minute. Can't start on time? Tap Rest this minute.</p>
+    <div class="clock"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90"/><circle id="ring-${i}" class="arc" cx="100" cy="100" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="face"><b id="sec-${i}">60</b><span id="side-${i}">Get ready</span></div></div>
     <p class="setl" id="set-${i}">Set 1 of ${x.sets}</p>${ctl}</div>`;
   }
   if(x.t==='abc'){
     const fin=r.done>=x.sets;
-    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: 2 cleans, 1 press, 3 front squats on one arm, then switch.</p>
-    <div class="row" style="justify-content:space-between"><div><span class="big">${r.done}</span><span class="mute"> / ${x.sets} sets</span></div><div class="mute">${fin?'Complete':'Next: '+(r.done%2?'right':'left')+' arm'}</div></div>
+    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: clean and press on one side, swing to switch hands, clean and press on the other side, then 2 squats in the rack and set the bell down.</p>
+    <div class="row" style="justify-content:space-between"><div><span class="big">${r.done}</span><span class="mute"> / ${x.sets} sets</span></div><div class="mute">${fin?'Complete':'Next: set '+(r.done+1)}</div></div>
     <div class="row" style="margin-top:12px"><button class="go" style="flex:1" data-act="set-done" data-i="${i}" ${fin?'disabled':''}>Set done</button><button data-act="set-undo" data-i="${i}">Undo</button></div></div>`;
   }
   if(x.t==='press'){
@@ -198,7 +198,7 @@ function viewGuide(){
   <div class="card"><h3>The plan in brief</h3>
   <p>This is Dan John's Armor Building Formula (ABF), adapted for one kettlebell. You train three non-consecutive days a week, about 20–35 minutes, and walk 20–30 minutes on the other days.</p>
   <p>Two workouts alternate:</p>
-  <ul><li><b>Armor Building Complex (ABC):</b> 2 cleans, 1 press, 3 front squats on one arm = one set. Switch arms every set.</li>
+  <ul><li><b>Armor Building Complex (ABC):</b> clean and press on one side, swing the bell to switch hands, clean and press on the other side, then 2 squats with the bell in the rack position and set it down. That is one set.</li>
   <li><b>Press ladders:</b> presses in rising steps of 2, 3, 5 (later 2, 3, 5, 10), left then right at each step.</li></ul>
   <table class="tb"><tr><td>Prep 1–2</td><td>Learn the moves: deadlift, goblet squat, clean, half-kneeling press, suitcase carry.</td></tr>
   <tr><td>Weeks 1–2</td><td>A little of both workouts each session, resting as needed.</td></tr>
@@ -212,7 +212,7 @@ function viewGuide(){
 
   <div class="card"><h3>Using the app</h3>
   <ol><li><b>Today</b> shows your next session. Warm up first, then work through each card.</li>
-  <li><b>ABC clock:</b> tap Start. It beeps at the top of every minute, with three short ticks before. Odd minutes are your left arm, even minutes your right. Do one set, rest for the rest of the minute.</li>
+  <li><b>ABC clock:</b> tap Start. It beeps at the top of every minute, with three short ticks before. Start one set at each beep and rest for whatever is left of the minute.</li>
   <li>Can't start a set on time? Tap <b>Rest this minute</b>; that minute won't count. <b>Pause</b> stops the clock, <b>End</b> finishes early.</li>
   <li><b>Press ladders and prep:</b> tap each box as you finish it. A rest timer appears at the bottom.</li>
   <li>When you're done, tap <b>Finish and log session</b>, add notes if you like, and save. The app moves you to the next session.</li>
@@ -260,7 +260,7 @@ function tick(quiet){
     const sec=document.getElementById('sec-'+i);if(!sec)return;
     sec.textContent=q.fin?'✓':Math.ceil(o.s);
     document.getElementById('ring-'+i).setAttribute('stroke-dashoffset',(565.5*(1-o.s/60)).toFixed(1));
-    document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Right arm':'Left arm');
+    document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':'Go';
     document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
   if(r.rs&&!running){rb.style.display='block';rb.textContent='Rest '+fmt(Date.now()-r.rs)}else rb.style.display='none';
 }
