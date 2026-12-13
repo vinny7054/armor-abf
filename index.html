@@ -113,7 +113,7 @@ textarea{width:100%;font:16px Barlow,sans-serif;min-height:90px;border-radius:10
 const KEY='abf-one-bell-v1',D=['Mon','Wed','Fri'],S={},order=[];
 const add=(wk,day,items)=>{const k=wk+'-'+day;S[k]={k,wk,day,items};order.push(k)};
 const A=(sets,otm)=>({t:'abc',sets,otm}),P=(n,l)=>({t:'press',n,l}),L1=[2,3,5],L2=[2,3,5,10];
-const PREP=[['Kettlebell deadlift',3,'8 reps'],['Goblet squat',3,'5 reps'],['Clean',5,'3 each side'],['Half-kneeling press',3,'5 each side'],['Suitcase carry',3,'30 s each side']];
+const PREP=[['Kettlebell deadlift',3,'8 reps'],['Goblet squat',3,'5 reps'],['Clean',5,'3 each side'],['Half-kneeling press',3,'5 each side'],['Suitcase carry',3,'30 s each side',30]];
 ['P1','P2'].forEach(w=>D.forEach(d=>add(w,d,[{t:'prep'}])));
 D.forEach(d=>add('1',d,[A(10,false),P(2,L1)]));
 D.forEach(d=>add('2',d,[A(12,false),P(3,L1)]));
@@ -186,8 +186,11 @@ function focusHTML(s,r,i){
   } else if(x.t==='prep'){
     const nb=prepNext(q);
     if(!nb)mid=`<div class="huge ok">✓</div><p class="cue">Prep circuit done</p>`;
-    else{const p=PREP[nb[0]];mid=`<p class="sub">Exercise ${nb[0]+1} of ${PREP.length}</p><h2>${p[0]}</h2><div class="huge">${nb[1]+1}</div><p class="sub">set of ${p[1]}</p><p class="cue">${p[2]}</p><p class="fxr" id="fxr"></p>`}
-    btn=nb?`<button class="go" data-act="prep-done" data-i="${i}">Set done</button><button class="lite" data-act="prep-undo" data-i="${i}" ${(q.h||[]).length?'':'disabled'}>Undo last set</button>`:nextBtn+`<button class="lite" data-act="prep-undo" data-i="${i}">Undo last set</button>`;
+    else{const p=PREP[nb[0]];
+      if(p[3]&&r.wt){const c=carryPhase(r.wt,p[3])||{ph:'Done',left:0};mid=`<p class="sub">${p[0]} · set ${nb[1]+1} of ${p[1]}</p><div class="huge" id="wt-s">${Math.ceil(c.left)}</div><p class="cue" id="wt-p">${c.ph}</p>`}
+      else mid=`<p class="sub">Exercise ${nb[0]+1} of ${PREP.length}</p><h2>${p[0]}</h2><div class="huge">${nb[1]+1}</div><p class="sub">set of ${p[1]}</p><p class="cue">${p[2]}</p><p class="fxr" id="fxr"></p>`}
+    if(nb&&PREP[nb[0]][3]){const t=PREP[nb[0]][3];btn=r.wt?`<button data-act="carry-stop" data-i="${i}">Stop timer</button>`:`<button class="go" data-act="carry-start" data-i="${i}">Start ${t} s carry</button><div class="two"><button class="lite" data-act="prep-undo" data-i="${i}" ${(q.h||[]).length?'':'disabled'}>Undo last set</button><button class="lite" data-act="prep-done" data-i="${i}">Mark done</button></div>`}
+    else btn=nb?`<button class="go" data-act="prep-done" data-i="${i}">Set done</button><button class="lite" data-act="prep-undo" data-i="${i}" ${(q.h||[]).length?'':'disabled'}>Undo last set</button>`:nextBtn+`<button class="lite" data-act="prep-undo" data-i="${i}">Undo last set</button>`;
   } else {
     mid=q.c[0]?`<div class="huge ok">✓</div><p class="cue">Walk done</p>`:`<h2>Easy walk</h2><p class="cue">20–30 minutes</p><p class="sub">Conversational pace</p>`;
     btn=q.c[0]?nextBtn+`<button class="lite" data-act="walk" data-i="${i}">Undo</button>`:`<button class="go" data-act="walk" data-i="${i}">Mark as walked</button>`;
@@ -252,6 +255,7 @@ function viewGuide(){
   <ol><li><b>Today</b> lists the parts of your next session. Warm up, then tap <b>Start</b> on a part to open it full-screen: one big set at a time, big buttons at the bottom. <b>‹ Session</b> (or your phone's back button) returns to the list.</li>
   <li><b>ABC clock:</b> tap Start. It beeps at the top of every minute, with three short ticks before. Start one set at each beep: odd minutes start with your left hand, even minutes with your right. Rest for whatever is left of the minute.</li>
   <li>Can't start a set on time? Tap <b>Rest this minute</b>; that minute won't count. <b>Pause</b> stops the clock, <b>End</b> finishes early.</li>
+  <li><b>Suitcase carry:</b> tap <b>Start 30 s carry</b>. The clock runs 30 s for your left hand, gives you 5 s to switch, then 30 s for your right, with beeps at each change. The set ticks off by itself when the time is up.</li>
   <li><b>Press ladders and prep:</b> the screen shows only the rung or set you're on. Tap <b>Done</b> when it's finished and the next one appears with a rest countdown (45 s between rungs, 90 s between ladders, 60–75 s between sets). It beeps and shows <b>Go</b> when rest is over. <b>Undo last</b> fixes a mistap; <b>Stop ladder here</b> ends a ladder early if your form breaks down.</li>
   <li>When a part is done, the big button takes you to the next part, then to <b>Finish and log session</b>. Add notes if you like and save; the app moves you to the next session.</li>
   <li><b>Plan</b> lists every session. Tap <b>Go here</b> to repeat or skip to one.</li>
@@ -275,6 +279,7 @@ const saveFile=()=>{const blob=new Blob([JSON.stringify(st,null,1)],{type:'appli
 const restoreFrom=(txt,msg)=>{try{const d=JSON.parse(txt);if(typeof d.kg!=='number'||!Array.isArray(d.log))throw 0;st=Object.assign(fresh(),d);save();render();const m=document.getElementById('imm');if(m)m.textContent=msg||'Restored.'}catch(err){const m=document.getElementById('imm');if(m)m.textContent='That backup could not be read.'}};
 const applyZoom=()=>{const sw=screen.width||innerWidth,auto=innerWidth>sw*1.3?innerWidth/sw:1,z=auto*(st.zoom||1);document.documentElement.style.zoom=Math.abs(z-1)<.01?'':z.toFixed(3)};
 applyZoom();window.addEventListener('resize',applyZoom);
+const carryPhase=(w,sec)=>{const e=(Date.now()-w.start)/1000,sw=5;if(e<sec)return{ph:'Left hand',left:sec-e};if(e<sec+sw)return{ph:'Switch hands',left:sec+sw-e};if(e<2*sec+sw)return{ph:'Right hand',left:2*sec+sw-e};return null};
 const rest=(r,sec)=>{r.rs=Date.now();r.rd=sec;r.rb=0;r.rl=0};
 let view='today';
 const focusIdx=()=>(view==='today'&&st.run&&st.run.f!=null&&st.idx<seqKeys().length&&st.run.k===cur().k)?st.run.f:null;
@@ -307,6 +312,12 @@ function tick(quiet){
     document.getElementById('ring-'+i).setAttribute('stroke-dashoffset',(565.5*(1-o.s/60)).toFixed(1));
     document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Start right':'Start left');
     document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
+  if(r.wt){const fi=focusIdx(),x=fi!=null?s.items[fi]:null,q=x&&x.t==='prep'?r.it[fi]:null,nb=q&&prepNext(q),p=nb&&PREP[nb[0]];
+    if(!p||!p[3]){r.wt=null}else{const c=carryPhase(r.wt,p[3]);
+      if(!c){r.wt=null;q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);rest(r,75);beep(660,.7);save();render();return}
+      if(c.ph!==r.wt.ph){if(r.wt.ph&&!quiet)beep(880,.5);r.wt.ph=c.ph}
+      const cs=Math.ceil(c.left);if(cs<=3&&cs!==r.wt.ls&&!quiet)beep(520,.08);r.wt.ls=cs;
+      const a1=document.getElementById('wt-s'),a2=document.getElementById('wt-p');if(a1)a1.textContent=cs;if(a2)a2.textContent=c.ph}}
   const fr=document.getElementById('fxr');
   if(r.rs&&Date.now()-r.rs>600000)r.rs=0;
   if(r.rs){const left=(r.rd||60)*1000-(Date.now()-r.rs);
@@ -354,6 +365,8 @@ document.addEventListener('click',e=>{
   else if(a==='press-done'){const q=r.it[i],k=q.c.indexOf(0);if(k>=0){q.c[k]=1;(q.h=q.h||[]).push([k]);const x=cur().items[i],per=x.l.length*2,nk=q.c.indexOf(0);rest(r,nk>=0&&Math.floor(nk/per)!==Math.floor(k/per)?90:45);beep(700,.08)}}
   else if(a==='press-skip'){const q=r.it[i],x=cur().items[i],k=q.c.indexOf(0);if(k>=0){const per=x.l.length*2,end=(Math.floor(k/per)+1)*per,ks=[];for(let j=k;j<end;j++)if(q.c[j]===0){q.c[j]=2;ks.push(j)}(q.h=q.h||[]).push(ks);rest(r,90)}}
   else if(a==='press-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)h.forEach(j=>q.c[j]=0);r.rs=0}
+  else if(a==='carry-start'){r.wt={start:Date.now(),ph:'Left hand'};r.rs=0;beep(880,.5);wake()}
+  else if(a==='carry-stop'){r.wt=null}
   else if(a==='prep-done'){const q=r.it[i],nb=prepNext(q);if(nb){q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);rest(r,75);beep(700,.08)}}
   else if(a==='prep-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)q.c[h[0]][h[1]]=0;r.rs=0}
   else if(a==='walk'){r.it[i].c[0]=r.it[i].c[0]?0:1}
