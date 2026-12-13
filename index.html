@@ -85,12 +85,27 @@ textarea{width:100%;font:16px Barlow,sans-serif;min-height:90px;border-radius:10
 .gd h3{font-size:24px;margin-bottom:6px}.gd ul,.gd ol{padding-left:1.2em;margin:6px 0}.gd li{margin:4px 0}.gd .tb{width:100%;border-collapse:collapse;font-size:15px}.gd .tb td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.gd .tb td:first-child{white-space:nowrap;font-weight:600;padding-right:10px}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .nudge{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--chip);border-radius:12px;padding:10px 14px;margin-top:14px}
+.item .row{justify-content:space-between;flex-wrap:nowrap}.item h3{font-size:24px}.item .go{min-height:56px;padding:0 22px;font-size:18px;flex:none}.item.done h3{color:var(--mute)}
+.fx{position:fixed;inset:0;z-index:8;background:var(--bg);display:none;flex-direction:column}.fx.on{display:flex}
+.fxt{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.fxt button{border:0;background:none;font-size:18px;padding:0 10px;color:var(--acc)}.fxt span{flex:1;text-align:right;color:var(--mute);font-size:15px;padding-right:6px}
+.fxm{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:4px}
+.fxm h2{font-size:32px}.huge{font:700 clamp(96px,30vw,150px)/1 "Barlow Condensed",sans-serif}
+.cue{font:700 clamp(30px,9vw,40px)/1.1 "Barlow Condensed",sans-serif;color:var(--acc)}.sub{font-size:20px;color:var(--mute)}
+.fxr{font:600 30px "Barlow Condensed",sans-serif;min-height:38px}
+.fx .clock{width:min(74vw,40vh)}.fx .face b{font-size:clamp(72px,22vw,110px)}.fx .face span{font-size:26px}.fx .setl{font-size:28px;margin:4px 0}
+.fx details{max-width:520px;margin-top:10px;color:var(--mute);font-size:15px}.fx summary{cursor:pointer;padding:8px;font-weight:600}
+.fxb{padding:10px 16px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;border-top:1px solid var(--line);background:var(--card)}
+.fxb button{min-height:76px;font-size:24px;border-radius:16px}.fxb .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fxb button.lite{min-height:48px;font-size:17px;background:none;border:0;color:var(--mute)}
+.ok{color:var(--ok)}
 .ov{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:end;justify-content:center;z-index:9}
 .ov .card{width:min(640px,100%);margin:0;border-radius:16px 16px 0 0;max-height:90vh;overflow:auto}
 </style>
 <main class="wrap" id="app"></main>
 <div class="restbar" id="rs"></div>
 <nav><button data-act="tab" data-v="today">Today</button><button data-act="tab" data-v="plan">Plan</button><button data-act="tab" data-v="log">Log</button><button data-act="tab" data-v="guide">Guide</button></nav>
+<div class="fx" id="fx" role="dialog" aria-label="Current set"></div>
 <div class="ov" id="ov"><div class="card" id="ovc"></div></div>
 
 <script>
@@ -133,29 +148,52 @@ function header(){
   document.getElementById('bench').innerHTML=`<span class="pill ${st.bench.abc?'on':''}">30 ABC sets in 30 min${st.bench.abc?' ✓':''}</span><span class="pill ${st.bench.press?'on':''}">100 presses per arm${st.bench.press?' ✓':''}</span>`;
 }
 
+const HOW={abc:'Clean and press with the starting hand, swing-switch hands, clean and press with the other hand, then 2 front squats with the bell racked on that second side. Set it down. The next set starts with the other hand.',
+press:'Clean the bell, press the reps shown, lower it. Left arm, then right, at each rung. Rest 30–60 s between rungs, 1–2 min between ladders. If the 10s break down, tap Stop ladder here.',
+prep:'9 kg bell for everything. Move slowly and cleanly. Rest 60–90 s between sets.'};
+const pressAt=(x,k)=>{const per=x.l.length*2;return{n:Math.floor(k/per),rep:x.l[Math.floor((k%per)/2)],side:k%2?'Right':'Left'}};
+const pressArm=(x,r)=>{let a=0;r.c.forEach((v,k)=>{if(v===1&&k%2===0)a+=pressAt(x,k).rep});return a};
+const prepNext=r=>{for(let a=0;a<r.c.length;a++){const b=r.c[a].indexOf(0);if(b>=0)return[a,b]}return null};
+const isDone=(x,r)=>x.t==='abc'?(x.otm?r.fin:r.done>=x.sets):x.t==='press'?!r.c.includes(0):x.t==='prep'?!prepNext(r):!!r.c[0];
+const started=(x,r)=>x.t==='abc'?(x.otm?!!r.start:r.done>0):x.t==='walk'?!!r.c[0]:r.c.flat().some(v=>v);
+const prog=(x,r)=>{if(x.t==='abc')return`${r.done} of ${x.sets} sets`;if(x.t==='press'){const per=x.l.length*2;let f=0;for(let n=0;n<x.n;n++)if(!r.c.slice(n*per,n*per+per).includes(0))f++;return`${f} of ${x.n} ladders · ${pressArm(x,r)} presses per arm`}if(x.t==='prep'){const c=r.c.flat();return`${c.filter(Boolean).length} of ${c.length} sets`}return r.c[0]?'Done':'20–30 min, easy pace'};
+const title=x=>x.t==='prep'?'Prep circuit':x.t==='walk'?'Easy walk':desc(x);
+
 function itemHTML(x,r,i){
+  const d=isDone(x,r);
+  return `<div class="card item ${d?'done':''}"><div class="row"><div><h3>${esc(title(x))}${d?' <span class="ok">✓</span>':''}</h3><div class="mute" id="prog-${i}">${esc(prog(x,r))}</div></div><button class="${d?'':'go'}" data-act="focus" data-i="${i}">${d?'Review':started(x,r)?'Continue':'Start'}</button></div></div>`;
+}
+
+function focusHTML(s,r,i){
+  const x=s.items[i],q=r.it[i],last=i===s.items.length-1,d=isDone(x,q);
+  const nextBtn=d?(last?`<button class="go" data-act="finish">Finish and log session</button>`:`<button class="go" data-act="focus" data-i="${i+1}">Next: ${esc(title(s.items[i+1]))}</button>`):'';
+  const how=HOW[x.t]?`<details><summary>How to do it</summary><p>${HOW[x.t]}</p></details>`:'';
+  let mid='',btn='';
   if(x.t==='abc'&&x.otm){
-    const o=otm(r);let ctl;
-    if(r.fin)ctl=`<p class="setl" style="color:var(--ok)">Done: ${r.done} of ${x.sets} sets</p>`;
-    else if(!r.start)ctl=`<button class="go" style="width:100%" data-act="otm-start" data-i="${i}">Start ${x.sets}-minute clock</button>`;
-    else ctl=`<div class="row" style="justify-content:center"><button data-act="otm-pause" data-i="${i}">${r.paused?'Resume':'Pause'}</button><button data-act="otm-rest" data-i="${i}" id="rb-${i}">${o.rest?'Undo rest':'Rest this minute'}</button><button data-act="otm-end" data-i="${i}">End</button></div>`;
-    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: clean and press with the starting hand, swing-switch hands, clean and press with the other hand, then 2 front squats with the bell racked on that second side; set it down. Odd minutes start left, even minutes start right, so two sets make one balanced round. Can't start on time? Tap Rest this minute.</p>
-    <div class="clock"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90"/><circle id="ring-${i}" class="arc" cx="100" cy="100" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="face"><b id="sec-${i}">60</b><span id="side-${i}">Get ready</span></div></div>
-    <p class="setl" id="set-${i}">Set 1 of ${x.sets}</p>${ctl}</div>`;
+    const o=otm(q);
+    mid=`<div class="clock"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90"/><circle id="ring-${i}" class="arc" cx="100" cy="100" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="face"><b id="sec-${i}">60</b><span id="side-${i}">Start left</span></div></div><p class="setl" id="set-${i}">Set 1 of ${x.sets}</p>`;
+    if(q.fin)btn=nextBtn;
+    else if(!q.start)btn=`<button class="go" data-act="otm-start" data-i="${i}">Start ${x.sets}-minute clock</button>`;
+    else btn=`<div class="two"><button data-act="otm-pause" data-i="${i}">${q.paused?'Resume':'Pause'}</button><button data-act="otm-rest" data-i="${i}" id="rb-${i}">${o.rest?'Undo rest':'Rest minute'}</button></div><button class="lite" data-act="otm-end" data-i="${i}">End early</button>`;
+  } else if(x.t==='abc'){
+    mid=d?`<div class="huge ok">✓</div><p class="cue">${q.done} sets done</p>`:`<p class="sub">Set</p><div class="huge">${q.done+1}</div><p class="sub">of ${x.sets}</p><p class="cue">Start ${q.done%2?'right':'left'}</p><p class="fxr" id="fxr"></p>`;
+    btn=d?nextBtn+`<button class="lite" data-act="set-undo" data-i="${i}">Undo last set</button>`:`<button class="go" data-act="set-done" data-i="${i}">Set done</button><button class="lite" data-act="set-undo" data-i="${i}" ${q.done?'':'disabled'}>Undo last set</button>`;
+  } else if(x.t==='press'){
+    const k=q.c.indexOf(0);
+    if(k<0)mid=`<div class="huge ok">✓</div><p class="cue">All ladders done</p><p class="sub">${pressArm(x,q)} presses per arm</p>`;
+    else{const p=pressAt(x,k);mid=`<p class="sub">Ladder ${p.n+1} of ${x.n} · ${x.l.join('-')}</p><div class="huge">${p.rep}</div><p class="sub">presses</p><p class="cue">${p.side} arm</p><p class="fxr" id="fxr"></p><p class="mute">${pressArm(x,q)} of ${x.l.reduce((a,b)=>a+b,0)*x.n} per arm so far</p>`}
+    btn=k<0?nextBtn+`<button class="lite" data-act="press-undo" data-i="${i}">Undo last</button>`:`<button class="go" data-act="press-done" data-i="${i}">Done</button><div class="two"><button class="lite" data-act="press-undo" data-i="${i}" ${(q.h||[]).length?'':'disabled'}>Undo last</button><button class="lite" data-act="press-skip" data-i="${i}">Stop ladder here</button></div>`;
+  } else if(x.t==='prep'){
+    const nb=prepNext(q);
+    if(!nb)mid=`<div class="huge ok">✓</div><p class="cue">Prep circuit done</p>`;
+    else{const p=PREP[nb[0]];mid=`<p class="sub">Exercise ${nb[0]+1} of ${PREP.length}</p><h2>${p[0]}</h2><div class="huge">${nb[1]+1}</div><p class="sub">set of ${p[1]}</p><p class="cue">${p[2]}</p><p class="fxr" id="fxr"></p>`}
+    btn=nb?`<button class="go" data-act="prep-done" data-i="${i}">Set done</button><button class="lite" data-act="prep-undo" data-i="${i}" ${(q.h||[]).length?'':'disabled'}>Undo last set</button>`:nextBtn+`<button class="lite" data-act="prep-undo" data-i="${i}">Undo last set</button>`;
+  } else {
+    mid=q.c[0]?`<div class="huge ok">✓</div><p class="cue">Walk done</p>`:`<h2>Easy walk</h2><p class="cue">20–30 minutes</p><p class="sub">Conversational pace</p>`;
+    btn=q.c[0]?nextBtn+`<button class="lite" data-act="walk" data-i="${i}">Undo</button>`:`<button class="go" data-act="walk" data-i="${i}">Mark as walked</button>`;
   }
-  if(x.t==='abc'){
-    const fin=r.done>=x.sets;
-    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Each set: clean and press with the starting hand, swing-switch, clean and press with the other hand, then 2 front squats racked on that second side. Alternate the starting hand every set.</p>
-    <div class="row" style="justify-content:space-between"><div><span class="big">${r.done}</span><span class="mute"> / ${x.sets} sets</span></div><div class="mute">${fin?'Complete':'Next: start '+(r.done%2?'right':'left')}</div></div>
-    <div class="row" style="margin-top:12px"><button class="go" style="flex:1" data-act="set-done" data-i="${i}" ${fin?'disabled':''}>Set done</button><button data-act="set-undo" data-i="${i}">Undo</button></div></div>`;
-  }
-  if(x.t==='press'){
-    const per=x.l.reduce((a,b)=>a+b,0);let h='',k=0,arm=0;
-    for(let n=0;n<x.n;n++){let c='';x.l.forEach(rep=>['L','R'].forEach(sd=>{if(r.c[k]&&sd==='L')arm+=rep;c+=`<button class="${r.c[k]?'on':''}" data-act="press" data-i="${i}" data-j="${k}" aria-pressed="${!!r.c[k]}">${rep} ${sd}</button>`;k++}));h+=`<div class="lad"><p>Ladder ${n+1}</p><div class="chips">${c}</div></div>`}
-    return `<div class="card"><h3 style="font-size:24px">${esc(desc(x))}</h3><p class="mute">Tap each rung when done. Rest 30–60 s between rungs, 1–2 min between ladders. If the 10s break down, stop that ladder at 5.</p><p><b class="num" style="font-size:28px">${arm}</b> <span class="mute">of ${per*x.n} presses, left arm</span></p>${h}</div>`;
-  }
-  if(x.t==='prep')return `<div class="card"><h3 style="font-size:24px">Prep circuit</h3><p class="mute">9 kg bell for everything. Rest 60–90 s between sets. Tap a box per set.</p>${PREP.map((p,a)=>`<div class="ex"><div><b>${p[0]}</b><div class="mute">${p[1]} sets × ${p[2]}</div></div><div class="pips">${r.c[a].map((v,b)=>`<button class="${v?'on':''}" data-act="prep" data-i="${i}" data-a="${a}" data-b="${b}" aria-label="Set ${b+1}">${b+1}</button>`).join('')}</div></div>`).join('')}</div>`;
-  return `<div class="card"><h3 style="font-size:24px">Easy walk</h3><p class="mute">20–30 minutes, conversational pace.</p><button class="${r.c[0]?'go':''}" data-act="walk" data-i="${i}">${r.c[0]?'Walked ✓':'Mark as walked'}</button></div>`;
+  return `<div class="fxt"><button data-act="unfocus" aria-label="Back to session">‹ Session</button><span>${wkName(s.wk)} · ${s.day}${s.items.length>1?` · part ${i+1} of ${s.items.length}`:''}</span></div>
+  <div class="fxm"><p class="mute" style="margin:0">${esc(title(x))}</p>${mid}${how}</div><div class="fxb">${btn}</div>`;
 }
 
 function viewToday(){
@@ -211,11 +249,11 @@ function viewGuide(){
   <li>Don't change weight in the middle of a cycle. The two pills at the top turn green as you hit each target.</li></ul></div>
 
   <div class="card"><h3>Using the app</h3>
-  <ol><li><b>Today</b> shows your next session. Warm up first, then work through each card.</li>
+  <ol><li><b>Today</b> lists the parts of your next session. Warm up, then tap <b>Start</b> on a part to open it full-screen: one big set at a time, big buttons at the bottom. <b>‹ Session</b> (or your phone's back button) returns to the list.</li>
   <li><b>ABC clock:</b> tap Start. It beeps at the top of every minute, with three short ticks before. Start one set at each beep: odd minutes start with your left hand, even minutes with your right. Rest for whatever is left of the minute.</li>
   <li>Can't start a set on time? Tap <b>Rest this minute</b>; that minute won't count. <b>Pause</b> stops the clock, <b>End</b> finishes early.</li>
-  <li><b>Press ladders and prep:</b> tap each box as you finish it. A rest timer appears at the bottom.</li>
-  <li>When you're done, tap <b>Finish and log session</b>, add notes if you like, and save. The app moves you to the next session.</li>
+  <li><b>Press ladders and prep:</b> the screen shows only the rung or set you're on. Tap <b>Done</b> when it's finished and the next one appears, with a rest timer. <b>Undo last</b> fixes a mistap; <b>Stop ladder here</b> ends a ladder early if your form breaks down.</li>
+  <li>When a part is done, the big button takes you to the next part, then to <b>Finish and log session</b>. Add notes if you like and save; the app moves you to the next session.</li>
   <li><b>Plan</b> lists every session. Tap <b>Go here</b> to repeat or skip to one.</li>
   <li><b>Log</b> keeps your history, plus backup, bell weight and text size.</li></ol>
   <p class="mute">Keep the app open and the screen on during the clock; beeps can stop if you switch apps.</p></div>
@@ -238,11 +276,15 @@ const restoreFrom=(txt,msg)=>{try{const d=JSON.parse(txt);if(typeof d.kg!=='numb
 const applyZoom=()=>{const sw=screen.width||innerWidth,auto=innerWidth>sw*1.3?innerWidth/sw:1,z=auto*(st.zoom||1);document.documentElement.style.zoom=Math.abs(z-1)<.01?'':z.toFixed(3)};
 applyZoom();window.addEventListener('resize',applyZoom);
 let view='today';
+const focusIdx=()=>(view==='today'&&st.run&&st.run.f!=null&&st.idx<seqKeys().length&&st.run.k===cur().k)?st.run.f:null;
 function render(){
   const h=location.hash.slice(1);view=['today','plan','log','guide'].includes(h)?h:'today';
+  if(h!=='set'&&st.run)st.run.f=null;
   header();
   document.getElementById('app').innerHTML=view==='plan'?viewPlan():view==='log'?viewLog():view==='guide'?viewGuide():viewToday();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const fx=document.getElementById('fx'),fi=focusIdx();
+  if(fi!=null){fx.innerHTML=focusHTML(cur(),st.run,fi);fx.classList.add('on')}else{fx.classList.remove('on');fx.innerHTML=''}
   tick(true);
 }
 
@@ -255,21 +297,23 @@ function tick(quiet){
     if(q.start&&!q.fin&&!q.paused){running=true;
       if(o.done>=x.sets){q.fin=true;q.done=x.sets;beep(660,.7);save();render();return}
       q.done=o.done;
-      if(o.m!==q.lm&&!quiet){q.lm=o.m;beep(880,.5);save();const btn=document.getElementById('rb-'+i);if(btn)btn.textContent='Rest this minute'}
+      if(o.m!==q.lm&&!quiet){q.lm=o.m;beep(880,.5);save();const btn=document.getElementById('rb-'+i);if(btn)btn.textContent='Rest minute'}
       const cs=Math.ceil(o.s);if(cs<=3&&cs!==q.ls&&!quiet)beep(520,.08);q.ls=cs}
+    const pg=document.getElementById('prog-'+i);if(pg)pg.textContent=prog(x,q);
     const sec=document.getElementById('sec-'+i);if(!sec)return;
     sec.textContent=q.fin?'✓':Math.ceil(o.s);
     document.getElementById('ring-'+i).setAttribute('stroke-dashoffset',(565.5*(1-o.s/60)).toFixed(1));
     document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Start right':'Start left');
     document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
-  if(r.rs&&!running){rb.style.display='block';rb.textContent='Rest '+fmt(Date.now()-r.rs)}else rb.style.display='none';
+  const fr=document.getElementById('fxr');if(fr)fr.textContent=r.rs?'Rest '+fmt(Date.now()-r.rs):'';
+  rb.style.display='none';
 }
 setInterval(()=>tick(false),250);
 
 function summary(s,r){
   return s.items.map((x,i)=>{const q=r.it[i];
     if(x.t==='abc')return `ABC ${q.done}/${x.sets} sets${x.otm?' OTM':''}`;
-    if(x.t==='press'){const per=x.l.length*2;let full=0,arm=0;for(let n=0;n<x.n;n++){const sl=q.c.slice(n*per,n*per+per);if(sl.every(Boolean))full++;x.l.forEach((rep,j)=>{if(sl[j*2])arm+=rep})}return `Press ${full}/${x.n} ladders (${x.l.join('-')}), ${arm} per arm`}
+    if(x.t==='press'){const per=x.l.length*2;let full=0,arm=0;for(let n=0;n<x.n;n++){const sl=q.c.slice(n*per,n*per+per);if(sl.every(v=>v===1))full++;x.l.forEach((rep,j)=>{if(sl[j*2]===1)arm+=rep})}return `Press ${full}/${x.n} ladders (${x.l.join('-')}), ${arm} per arm`}
     if(x.t==='prep')return `Prep ${q.c.flat().filter(Boolean).length}/${q.c.flat().length} sets`;
     return q.c[0]?'Walked':'Walk skipped'}).join(' · ');
 }
@@ -282,7 +326,7 @@ function saveSession(){
   const s=cur(),r=getRun();
   s.items.forEach((x,i)=>{const q=r.it[i];
     if(x.t==='abc'&&x.otm&&x.sets===30&&q.done>=30)st.bench.abc=true;
-    if(x.t==='press'&&x.n===5&&x.l.length===4&&q.c.every(Boolean))st.bench.press=true});
+    if(x.t==='press'&&x.n===5&&x.l.length===4&&q.c.every(v=>v===1))st.bench.press=true});
   st.log.push({date:today(),label:wkName(s.wk)+' · '+s.day,kg:st.kg,sum:summary(s,r),notes:(document.getElementById('nt').value||'').trim()});
   st.idx++;st.run=null;save();document.getElementById('ov').style.display='none';
   try{lock&&lock.release()}catch(e){}window.scrollTo(0,0);render();
@@ -298,8 +342,13 @@ document.addEventListener('click',e=>{
   else if(a==='otm-end'){const q=r.it[i],o=otm(q);q.done=o.done;q.fin=true}
   else if(a==='set-done'){r.it[i].done++;r.rs=Date.now();beep(700,.08)}
   else if(a==='set-undo'){r.it[i].done=Math.max(0,r.it[i].done-1)}
-  else if(a==='press'){const j=+b.dataset.j;r.it[i].c[j]=r.it[i].c[j]?0:1;if(r.it[i].c[j])r.rs=Date.now()}
-  else if(a==='prep'){const q=r.it[i].c[+b.dataset.a],k=+b.dataset.b;q[k]=q[k]?0:1;if(q[k])r.rs=Date.now()}
+  else if(a==='focus'){r=getRun();if(r.lf!==i)r.rs=0;r.lf=i;r.f=i;save();wake();if(location.hash!=='#set')location.hash='set';else render();return}
+  else if(a==='unfocus'){r.f=null;save();location.hash='today';render();return}
+  else if(a==='press-done'){const q=r.it[i],k=q.c.indexOf(0);if(k>=0){q.c[k]=1;(q.h=q.h||[]).push([k]);r.rs=Date.now();beep(700,.08)}}
+  else if(a==='press-skip'){const q=r.it[i],x=cur().items[i],k=q.c.indexOf(0);if(k>=0){const per=x.l.length*2,end=(Math.floor(k/per)+1)*per,ks=[];for(let j=k;j<end;j++)if(q.c[j]===0){q.c[j]=2;ks.push(j)}(q.h=q.h||[]).push(ks);r.rs=Date.now()}}
+  else if(a==='press-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)h.forEach(j=>q.c[j]=0)}
+  else if(a==='prep-done'){const q=r.it[i],nb=prepNext(q);if(nb){q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);r.rs=Date.now();beep(700,.08)}}
+  else if(a==='prep-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)q.c[h[0]][h[1]]=0}
   else if(a==='walk'){r.it[i].c[0]=r.it[i].c[0]?0:1}
   else if(a==='finish'){finishDialog();return}
   else if(a==='save'){saveSession();return}
