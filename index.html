@@ -110,6 +110,7 @@ textarea{width:100%;font:16px Barlow,sans-serif;min-height:90px;border-radius:10
 
 <script>
 {
+const APPV='2026-12-12 · carry timer';
 const KEY='abf-one-bell-v1',D=['Mon','Wed','Fri'],S={},order=[];
 const add=(wk,day,items)=>{const k=wk+'-'+day;S[k]={k,wk,day,items};order.push(k)};
 const A=(sets,otm)=>({t:'abc',sets,otm}),P=(n,l)=>({t:'press',n,l}),L1=[2,3,5],L2=[2,3,5,10];
@@ -230,7 +231,7 @@ function viewLog(){
   <p class="mute" style="margin-top:10px">Or paste backup text:</p><textarea id="imp" aria-label="Backup text"></textarea><div class="row" style="margin-top:8px"><button data-act="import">Restore from text</button></div><p class="mute" id="imm" style="margin:6px 0 0"></p></div>
   <div class="card"><h3 style="font-size:22px">Settings</h3><div class="row"><span>Bell weight</span><button data-act="kg" data-d="-1" aria-label="Decrease">−1 kg</button><b class="num" style="font-size:26px">${st.kg} kg</b><button data-act="kg" data-d="1" aria-label="Increase">+1 kg</button></div>
   <div class="row" style="margin-top:14px"><span>Text size</span><button data-act="zoom" data-d="-1" aria-label="Smaller text">A−</button><b class="num" style="font-size:22px">${Math.round((st.zoom||1)*100)}%</b><button data-act="zoom" data-d="1" aria-label="Larger text">A+</button></div>
-  <div class="row" style="margin-top:14px"><button data-act="reset" id="rst">Reset everything</button></div></div>`;
+  <div class="row" style="margin-top:14px"><button data-act="reset" id="rst">Reset everything</button></div><p class="mute" style="margin:14px 0 0">App version: ${APPV}</p></div>`;
 }
 
 
@@ -391,7 +392,7 @@ window.addEventListener('hashchange',render);
 document.addEventListener('change',e=>{if(e.target.id!=='bkf'||!e.target.files[0])return;const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result,'Restored from '+e.target.files[0].name+'.');fr.readAsText(e.target.files[0])});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.run&&st.run.it.some(q=>q.start&&!q.fin))wake()});
 render();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{})})}
 }
 </script>
 </body>
