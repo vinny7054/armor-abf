@@ -133,7 +133,7 @@ const seqKeys=()=>{const ks=order.filter(k=>k[0]!=='E');if(st.mode==='up')return
 const cur=()=>S[seqKeys()[st.idx]];
 const desc=x=>x.t==='abc'?`ABC ${x.sets} sets${x.otm?' on the minute':', rest as needed'}`:x.t==='press'?`Press ${x.n} × (${x.l.join('-')}) each arm`:x.t==='prep'?'Prep circuit':'Easy walk, 20–30 min';
 const newRun=s=>s.items.map(x=>x.t==='abc'?{done:0,start:0,pt:0,pa:0,paused:false,rest:[],fin:false,lm:-1,ls:0}:x.t==='press'?{c:Array(x.n*x.l.length*2).fill(0)}:x.t==='prep'?{c:PREP.map(p=>Array(p[1]).fill(0))}:{c:[0]});
-const getRun=()=>{const s=cur();if(!st.run||st.run.k!==s.k)st.run={k:s.k,it:newRun(s),rs:0};return st.run};
+const getRun=()=>{const s=cur();if(!st.run||st.run.k!==s.k||(st.run.day&&st.run.day!==today())){st.run={k:s.k,it:newRun(s),rs:0,day:today()};save()}if(!st.run.day)st.run.day=today();return st.run};
 const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 
 let ac=null,lock=null;
@@ -295,6 +295,7 @@ function tick(quiet){
   const s=cur(),r=st.run;if(r.k!==s.k)return;
   let running=false;
   s.items.forEach((x,i)=>{if(x.t!=='abc'||!x.otm)return;const q=r.it[i];const o=otm(q);
+    if(q.start&&!q.fin&&o.m>=x.sets+10){q.fin=true;q.done=Math.min(o.done,x.sets);save();render();return}
     if(q.start&&!q.fin&&!q.paused){running=true;
       if(o.done>=x.sets){q.fin=true;q.done=x.sets;beep(660,.7);save();render();return}
       q.done=o.done;
@@ -307,6 +308,7 @@ function tick(quiet){
     document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Start right':'Start left');
     document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
   const fr=document.getElementById('fxr');
+  if(r.rs&&Date.now()-r.rs>600000)r.rs=0;
   if(r.rs){const left=(r.rd||60)*1000-(Date.now()-r.rs);
     if(left>0){if(fr){fr.textContent='Rest '+fmt(left+999);fr.className='fxr'}const cs=Math.ceil(left/1000);if(cs<=3&&cs!==r.rl&&!quiet&&fr)beep(520,.08);r.rl=cs}
     else{if(!r.rb&&!quiet){r.rb=1;beep(880,.5);save()}if(fr){fr.textContent='Go';fr.className='fxr ok'}}}
