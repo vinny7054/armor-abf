@@ -194,7 +194,7 @@ nav button.on{color:var(--acc);background:light-dark(rgb(212 68 31/.08),rgb(255 
 
 <script>
 {
-const APPV='2026-12-13 · premium look';
+const APPV='2026-12-14 · timer fixes';
 const KEY='abf-one-bell-v1',D=['Mon','Wed','Fri'],S={},order=[];
 const add=(wk,day,items)=>{const k=wk+'-'+day;S[k]={k,wk,day,items};order.push(k)};
 const A=(sets,otm)=>({t:'abc',sets,otm}),P=(n,l)=>({t:'press',n,l}),L1=[2,3,5],L2=[2,3,5,10];
@@ -224,6 +224,8 @@ const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%
 let ac=null,lock=null;
 const beep=(f,d)=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(d>.3?300:40)}catch(e){}};
 const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
+const unmute=()=>{try{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
+const hasProgress=r=>!!r&&r.day===today()&&(!!r.wt||r.it.some(q=>q.start||q.done||(q.c&&q.c.flat().some(Boolean))));
 
 const otm=r=>{if(!r.start)return{m:0,s:60,done:0,rest:false};const now=r.paused?r.pa:Date.now(),el=Math.max(0,now-r.start-r.pt),m=Math.floor(el/60000);let done=0;for(let j=0;j<m;j++)if(!r.rest.includes(j))done++;return{m,s:60-(el%60000)/1000,done,rest:r.rest.includes(m)}};
 
@@ -437,7 +439,7 @@ function saveSession(){
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
-  const a=b.dataset.act,i=+b.dataset.i;let r=st.run;
+  const a=b.dataset.act,i=+b.dataset.i;let r=st.run;unmute();
   if(a==='tab'){location.hash=b.dataset.v;return}
   if(a==='otm-start'){const q=r.it[i];q.start=Date.now();q.lm=0;beep(880,.5);wake()}
   else if(a==='otm-pause'){const q=r.it[i];if(q.paused){q.pt+=Date.now()-q.pa;q.paused=false}else{q.pa=Date.now();q.paused=true}}
@@ -458,7 +460,8 @@ document.addEventListener('click',e=>{
   else if(a==='finish'){finishDialog();return}
   else if(a==='save'){saveSession();return}
   else if(a==='close'){document.getElementById('ov').style.display='none';return}
-  else if(a==='jump'){st.idx=+b.dataset.n;st.run=null;save();location.hash='today';render();return}
+  else if(a==='jump'&&hasProgress(st.run)){const s=cur();document.getElementById('ovc').innerHTML=`<h3 style="font-size:26px">Leave today's session?</h3><p>You've started ${esc(wkName(s.wk)+' · '+s.day)}. Going to another session discards that progress. It isn't logged.</p><div class="row" style="margin-top:12px"><button class="go" style="flex:1" data-act="jump-ok" data-n="${b.dataset.n}">Discard and go</button><button data-act="close">Cancel</button></div>`;document.getElementById('ov').style.display='flex';return}
+  else if(a==='jump'||a==='jump-ok'){document.getElementById('ov').style.display='none';st.idx=+b.dataset.n;st.run=null;save();location.hash='today';render();return}
   else if(a==='up'){st.kg++;st.cycle++;st.mode='up';st.idx=0;st.bench={abc:false,press:false};st.run=null}
   else if(a==='repeat'){st.cycle++;st.mode='repeat';st.idx=0;st.bench={abc:false,press:false};st.run=null}
   else if(a==='zoom'){st.zoom=Math.min(1.8,Math.max(.7,Math.round(((st.zoom||1)+(+b.dataset.d)*.1)*10)/10));applyZoom()}
@@ -474,7 +477,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('hashchange',render);
 document.addEventListener('change',e=>{if(e.target.id!=='bkf'||!e.target.files[0])return;const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result,'Restored from '+e.target.files[0].name+'.');fr.readAsText(e.target.files[0])});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.run&&st.run.it.some(q=>q.start&&!q.fin))wake()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;unmute();if(st.run&&(focusIdx()!=null||st.run.wt||st.run.it.some(q=>q.start&&!q.fin)))wake()});
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{})})}
 }
