@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.vinny7054.armorabf",
+  "appName": "Armor ABF",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#121417"
+  }
+}

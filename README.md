@@ -28,6 +28,18 @@ The app is a web app you install from your browser. Once installed, it gets its 
 
 Firefox can add a shortcut, but it shows the Firefox logo and opens inside Firefox. Use Chrome to get the real app icon.
 
+### Android app (APK, optional)
+
+There's also a real Android app built from the same `index.html`. It keeps the screen on for the whole session more reliably than Chrome does.
+
+1. Download `armor-abf.apk` to your phone (for example from Google Drive or a USB cable).
+2. Tap it. Android asks whether to allow installs from this source (Chrome, Files or Drive): tap **Settings**, turn on **Allow from this source**, go back and tap **Install**. Google Play Protect may warn that the app is from an unknown developer; tap **More details → Install anyway**.
+3. Turn **Allow from this source** off again afterwards if you like.
+
+In the Android app, **Save backup file** puts the `.json` file in your phone's **Documents** folder, and **Share backup** opens Android's share menu (Drive, Gmail and so on).
+
+**Your log doesn't move by itself.** The Chrome app and the Android app keep separate logs. To move it: in the Chrome app, **Log → Save backup file**; then in the Android app, **Log → Restore from file** and pick that file.
+
 ### iPhone / iPad (Safari)
 
 1. Open <https://vinny7054.github.io/armor-abf/> in **Safari**.
@@ -75,6 +87,32 @@ The whole app is plain HTML and JavaScript with no build step.
 | `sw.js` | Offline support |
 | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | App icons |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
+| `package.json`, `capacitor.config.json` | Android app build setup (Capacitor) |
+| `android/` | The Android app project. Not used by the website |
+
+## Build the Android app
+
+The web app needs no build. The Android app is a [Capacitor](https://capacitorjs.com) wrapper around the same `index.html`, so after changing `index.html`, rebuild the APK.
+
+You need Node 24+, Java 21 and the Android SDK. On a Mac with Homebrew:
+
+```bash
+brew install node openjdk@21
+brew install --cask android-commandlinetools
+sdkmanager --sdk_root="$HOME/Library/Android/sdk" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+```
+
+Then, in this folder:
+
+```bash
+npm install
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+npm run apk
+```
+
+The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. `npm run apk` copies the web files into `www/`, syncs them into `android/` and builds. It's a debug build, fine for your own phone. Putting it on the Play Store needs a Google Play developer account (a one-time $25 fee) and a signed release bundle (`.aab`) instead.
+
 
 ## Notes
 
