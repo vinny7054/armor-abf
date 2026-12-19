@@ -194,7 +194,7 @@ nav button.on{color:var(--acc);background:light-dark(rgb(212 68 31/.08),rgb(255 
 
 <script>
 {
-const APPV='2026-12-14 · timer fixes';
+const APPV='2026-12-19 · midnight and timer fixes';
 const KEY='abf-one-bell-v1',D=['Mon','Wed','Fri'],S={},order=[];
 const add=(wk,day,items)=>{const k=wk+'-'+day;S[k]={k,wk,day,items};order.push(k)};
 const A=(sets,otm)=>({t:'abc',sets,otm}),P=(n,l)=>({t:'press',n,l}),L1=[2,3,5],L2=[2,3,5,10];
@@ -218,14 +218,14 @@ const seqKeys=()=>{const ks=order.filter(k=>k[0]!=='E');if(st.mode==='up')return
 const cur=()=>S[seqKeys()[st.idx]];
 const desc=x=>x.t==='abc'?`ABC ${x.sets} sets${x.otm?' on the minute':', rest as needed'}`:x.t==='press'?`Press ${x.n} × (${x.l.join('-')}) each arm`:x.t==='prep'?'Prep circuit':'Easy walk, 20–30 min';
 const newRun=s=>s.items.map(x=>x.t==='abc'?{done:0,start:0,pt:0,pa:0,paused:false,rest:[],fin:false,lm:-1,ls:0}:x.t==='press'?{c:Array(x.n*x.l.length*2).fill(0)}:x.t==='prep'?{c:PREP.map(p=>Array(p[1]).fill(0))}:{c:[0]});
-const getRun=()=>{const s=cur();if(!st.run||st.run.k!==s.k||(st.run.day&&st.run.day!==today())){st.run={k:s.k,it:newRun(s),rs:0,day:today()};save()}if(!st.run.day)st.run.day=today();return st.run};
+const getRun=()=>{const s=cur();if(!st.run||st.run.k!==s.k){st.run={k:s.k,it:newRun(s),rs:0};save()}return st.run};
 const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 
 let ac=null,lock=null;
 const beep=(f,d)=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(d>.3?300:40)}catch(e){}};
 const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
 const unmute=()=>{try{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
-const hasProgress=r=>!!r&&r.day===today()&&(!!r.wt||r.it.some(q=>q.start||q.done||(q.c&&q.c.flat().some(Boolean))));
+const hasProgress=r=>!!r&&(!!r.wt||r.it.some(q=>q.start||q.done||(q.c&&q.c.flat().some(Boolean))));
 
 const otm=r=>{if(!r.start)return{m:0,s:60,done:0,rest:false};const now=r.paused?r.pa:Date.now(),el=Math.max(0,now-r.start-r.pt),m=Math.floor(el/60000);let done=0;for(let j=0;j<m;j++)if(!r.rest.includes(j))done++;return{m,s:60-(el%60000)/1000,done,rest:r.rest.includes(m)}};
 
@@ -383,13 +383,13 @@ function render(){
 
 function tick(quiet){
   const rb=document.getElementById('rs');
-  if(view!=='today'||!st.run||st.idx>=seqKeys().length){rb.style.display='none';return}
+  if(!st.run||st.idx>=seqKeys().length){rb.style.display='none';return}
   const s=cur(),r=st.run;if(r.k!==s.k)return;
   let running=false;
   s.items.forEach((x,i)=>{if(x.t!=='abc'||!x.otm)return;const q=r.it[i];const o=otm(q);
-    if(q.start&&!q.fin&&o.m>=x.sets+10){q.fin=true;q.done=Math.min(o.done,x.sets);save();render();return}
+    if(q.start&&!q.fin&&o.m>=x.sets+10){q.fin=true;q.done=Math.min(o.done,x.sets);save();if(view==='today')render();return}
     if(q.start&&!q.fin&&!q.paused){running=true;
-      if(o.done>=x.sets){q.fin=true;q.done=x.sets;beep(660,.7);save();render();return}
+      if(o.done>=x.sets){q.fin=true;q.done=x.sets;beep(660,.7);save();if(view==='today')render();return}
       q.done=o.done;
       if(o.m!==q.lm&&!quiet){q.lm=o.m;beep(880,.5);save();const btn=document.getElementById('rb-'+i);if(btn)btn.textContent='Rest minute'}
       const cs=Math.ceil(o.s);if(cs<=3&&cs!==q.ls&&!quiet)beep(520,.08);q.ls=cs}
@@ -399,9 +399,9 @@ function tick(quiet){
     document.getElementById('ring-'+i).setAttribute('stroke-dashoffset',(565.5*(1-o.s/60)).toFixed(1));
     document.getElementById('side-'+i).textContent=q.fin?'Finished':o.rest?'Rest minute':(o.done%2?'Start right':'Start left');
     document.getElementById('set-'+i).textContent=q.fin?`${q.done} sets done`:o.rest?`${o.done} of ${x.sets} done`:`Set ${o.done+1} of ${x.sets}`});
-  if(r.wt){const fi=focusIdx(),x=fi!=null?s.items[fi]:null,q=x&&x.t==='prep'?r.it[fi]:null,nb=q&&prepNext(q),p=nb&&PREP[nb[0]];
+  if(r.wt){const x=s.items[r.wt.i],q=x&&x.t==='prep'?r.it[r.wt.i]:null,nb=q&&prepNext(q),p=nb&&PREP[nb[0]];
     if(!p||!p[3]){r.wt=null}else{const c=carryPhase(r.wt,p[3]);
-      if(!c){r.wt=null;q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);rest(r,75);beep(660,.7);save();render();return}
+      if(!c){r.wt=null;q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);rest(r,75);beep(660,.7);save();if(view==='today')render();return}
       if(c.ph!==r.wt.ph){if(r.wt.ph&&!quiet)beep(880,.5);r.wt.ph=c.ph}
       const cs=Math.ceil(c.left);if(cs<=3&&cs!==r.wt.ls&&!quiet)beep(520,.08);r.wt.ls=cs;
       const a1=document.getElementById('wt-s'),a2=document.getElementById('wt-p');if(a1)a1.textContent=cs;if(a2)a2.textContent=c.ph}}
@@ -452,7 +452,7 @@ document.addEventListener('click',e=>{
   else if(a==='press-done'){const q=r.it[i],k=q.c.indexOf(0);if(k>=0){q.c[k]=1;(q.h=q.h||[]).push([k]);const x=cur().items[i],per=x.l.length*2,nk=q.c.indexOf(0);rest(r,nk>=0&&Math.floor(nk/per)!==Math.floor(k/per)?90:45);beep(700,.08)}}
   else if(a==='press-skip'){const q=r.it[i],x=cur().items[i],k=q.c.indexOf(0);if(k>=0){const per=x.l.length*2,end=(Math.floor(k/per)+1)*per,ks=[];for(let j=k;j<end;j++)if(q.c[j]===0){q.c[j]=2;ks.push(j)}(q.h=q.h||[]).push(ks);rest(r,90)}}
   else if(a==='press-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)h.forEach(j=>q.c[j]=0);r.rs=0}
-  else if(a==='carry-start'){r.wt={start:Date.now(),ph:'Left hand'};r.rs=0;beep(880,.5);wake()}
+  else if(a==='carry-start'){r.wt={start:Date.now(),ph:'Left hand',i};r.rs=0;beep(880,.5);wake()}
   else if(a==='carry-stop'){r.wt=null}
   else if(a==='prep-done'){const q=r.it[i],nb=prepNext(q);if(nb){q.c[nb[0]][nb[1]]=1;(q.h=q.h||[]).push(nb);rest(r,75);beep(700,.08)}}
   else if(a==='prep-undo'){const q=r.it[i],h=(q.h||[]).pop();if(h)q.c[h[0]][h[1]]=0;r.rs=0}
