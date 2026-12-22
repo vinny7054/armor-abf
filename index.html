@@ -223,7 +223,8 @@ const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%
 
 let ac=null,lock=null;
 const beep=(f,d)=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(d>.3?300:40)}catch(e){}};
-const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()),KA=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.KeepAwake;
+const wake=async()=>{if(KA){try{await KA.keepAwake()}catch(e){}return}try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
 const unmute=()=>{try{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 const hasProgress=r=>!!r&&(!!r.wt||r.it.some(q=>q.start||q.done||(q.c&&q.c.flat().some(Boolean))));
 
@@ -362,6 +363,12 @@ function viewGuide(){
 const bkName=()=>'armor-abf-backup-'+today()+'.json';
 const markBackup=()=>{st.lastBackup=today();st.lastBackupN=st.log.length;save()};
 const needBackup=()=>{if(!st.log.length)return false;if(!st.lastBackup)return st.log.length>=3;const days=(new Date(today())-new Date(st.lastBackup))/864e5;return days>=7&&st.log.length>(st.lastBackupN||0)};
+// Android app (Capacitor): browser downloads and sharing don't work in the app's web view, so use the Filesystem and Share plugins.
+const nativeBackup=async share=>{const P=Capacitor.Plugins,FS=P.Filesystem,data=JSON.stringify(st,null,1),msg=t=>{const m=document.getElementById('cpm');if(m)m.textContent=t};
+  try{if(share){const f=await FS.writeFile({path:bkName(),data,directory:'CACHE',encoding:'utf8'});await P.Share.share({files:[f.uri],title:'Armor ABF backup'});markBackup();render();msg('Shared.')}
+  else{let name=bkName();try{await FS.writeFile({path:name,data,directory:'DOCUMENTS',encoding:'utf8'})}catch(e){name=name.replace('.json','-'+String(Date.now()).slice(-5)+'.json');await FS.writeFile({path:name,data,directory:'DOCUMENTS',encoding:'utf8'})}
+    markBackup();render();msg('Saved '+name+' to your Documents folder.')}}
+  catch(e){const t=String(e&&e.message||e);if(!/cancel/i.test(t))msg((share?'Sharing':'Saving')+' failed: '+t)}};
 const saveFile=()=>{const blob=new Blob([JSON.stringify(st,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=bkName();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);markBackup()};
 const restoreFrom=(txt,msg)=>{try{const d=JSON.parse(txt);if(typeof d.kg!=='number'||!Array.isArray(d.log))throw 0;st=Object.assign(fresh(),d);save();render();const m=document.getElementById('imm');if(m)m.textContent=msg||'Restored.'}catch(err){const m=document.getElementById('imm');if(m)m.textContent='That backup could not be read.'}};
 const applyZoom=()=>{const sw=screen.width||innerWidth,auto=innerWidth>sw*1.3?innerWidth/sw:1,z=auto*(st.zoom||1);document.documentElement.style.zoom=Math.abs(z-1)<.01?'':z.toFixed(3)};
@@ -434,7 +441,7 @@ function saveSession(){
     if(x.t==='press'&&x.n===5&&x.l.length===4&&q.c.every(v=>v===1))st.bench.press=true});
   st.log.push({date:today(),label:wkName(s.wk)+' · '+s.day,kg:st.kg,sum:summary(s,r),notes:(document.getElementById('nt').value||'').trim()});
   st.idx++;st.run=null;save();document.getElementById('ov').style.display='none';
-  try{lock&&lock.release()}catch(e){}window.scrollTo(0,0);render();
+  try{lock&&lock.release();KA&&KA.allowSleep()}catch(e){}window.scrollTo(0,0);render();
 }
 
 document.addEventListener('click',e=>{
@@ -466,6 +473,8 @@ document.addEventListener('click',e=>{
   else if(a==='repeat'){st.cycle++;st.mode='repeat';st.idx=0;st.bench={abc:false,press:false};st.run=null}
   else if(a==='zoom'){st.zoom=Math.min(1.8,Math.max(.7,Math.round(((st.zoom||1)+(+b.dataset.d)*.1)*10)/10));applyZoom()}
   else if(a==='kg'){st.kg=Math.max(1,st.kg+(+b.dataset.d))}
+  else if(a==='bk-file'&&NATIVE){nativeBackup(false);return}
+  else if(a==='bk-share'&&NATIVE){nativeBackup(true);return}
   else if(a==='bk-file'){saveFile();const m=document.getElementById('cpm');render();const m2=document.getElementById('cpm');if(m2)m2.textContent='Saved '+bkName()+' to your Downloads folder.';return}
   else if(a==='bk-share'){const m=document.getElementById('cpm');try{const f=new File([JSON.stringify(st,null,1)],bkName(),{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Armor ABF backup'}).then(()=>{markBackup();render();const m2=document.getElementById('cpm');if(m2)m2.textContent='Shared.'}).catch(()=>{})}else{m.textContent='Sharing files isn\'t supported here. Use Save backup file instead.'}}catch(err){m.textContent='Sharing failed. Use Save backup file instead.'}return}
   else if(a==='copy'){const t=JSON.stringify(st),m=document.getElementById('cpm');
@@ -479,7 +488,7 @@ window.addEventListener('hashchange',render);
 document.addEventListener('change',e=>{if(e.target.id!=='bkf'||!e.target.files[0])return;const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result,'Restored from '+e.target.files[0].name+'.');fr.readAsText(e.target.files[0])});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;unmute();if(st.run&&(focusIdx()!=null||st.run.wt||st.run.it.some(q=>q.start&&!q.fin)))wake()});
 render();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{})})}
+if(!NATIVE&&'serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{})})}
 }
 </script>
 </body>
