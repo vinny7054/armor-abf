@@ -1,0 +1,41 @@
+name: Android app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync
+      - run: ./gradlew assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: armor-abf-apk-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish as a GitHub Release (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ArmorABF.apk
+          gh release create "android-build-${{ github.run_number }}" ArmorABF.apk \
+            --target "${{ github.sha }}" \
+            --title "Armor ABF for Android (build ${{ github.run_number }})" \
+            --notes "Tap **ArmorABF.apk** below to download it on your Android phone, then open it to install. Android will ask you to allow installs from your browser or Files app the first time."
